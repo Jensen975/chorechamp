@@ -43,7 +43,7 @@ try{
 appData.profiles=appData.profiles||{"child-1":blankChild("Child 1")};
 appData.activeId=appData.activeId||Object.keys(appData.profiles)[0];
 appData.prices={...basePrices,...(appData.prices||{})};
-let state=appData.profiles[appData.activeId];
+state=appData.profiles[appData.activeId];
 function save(){appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));render();}
 function money(n){return "$"+Number(n).toFixed(2);}
 function localDateKey(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
