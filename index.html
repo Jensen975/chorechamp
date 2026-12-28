@@ -32,7 +32,9 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
 const $=id=>document.getElementById(id);
 const defaults=[["Tidy bedroom","🛏️",1],["Feed the pet","🐾",.5],["Clear the table","🍽️",1],["Put shoes away","👟",.5],["Water the plants","🪴",.5],["Take out rubbish","🗑️",1]];
 const KEY="chorechamp-v2";
-const basePrices=Object.fromEntries(defaults.map(x=>[x[0],x[2]]));
+const FIXED_WEEKDAY=[["Going to bed on time","🌙"],["Being ready to leave on time","🎒"]];
+const FIXED_WEEKEND=[["Going to bed on time","🌙"]];
+const basePrices=Object.fromEntries(defaults.map(x=>[x[0],3.33]));
 let appData={},state={},parentMode=false;
 function blankChild(name){return {name,cash:0,points:0,chores:[]};}
 try{
@@ -47,16 +49,21 @@ state=appData.profiles[appData.activeId];
 function save(){appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));render();}
 function money(n){return "$"+Number(n).toFixed(2);}
 function localDateKey(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function dailyLimit(){const day=new Date().getDay();return day===0||day===6?4:3;}
+function isWeekend(){const day=new Date().getDay();return day===0||day===6;}
+function dailyLimit(){return 3;}
+function fixedChores(){return isWeekend()?FIXED_WEEKEND:FIXED_WEEKDAY;}
 function todaysChores(){return state.chores.filter(c=>c.date===localDateKey());}
+function chosenChores(){return todaysChores().filter(c=>!c.fixed);}
+function ensureDailyFixedChores(){const today=localDateKey();for(const [name,emoji] of fixedChores()){if(!state.chores.some(c=>c.date===today&&c.name===name)){state.chores.push({name,emoji,amount:3.33,status:"todo",date:today,fixed:true});}}appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));}
 function render(){
+ ensureDailyFixedChores();
  const select=$("childSelect"),previous=appData.activeId;select.innerHTML="";
  Object.entries(appData.profiles).forEach(([id,profile])=>{const option=document.createElement("option");option.value=id;option.textContent=profile.name;select.append(option);});
  select.value=previous;
  $("cash").textContent=money(state.cash);$("points").textContent=state.points;
- const limit=dailyLimit(),count=todaysChores().length;$("dailyLimit").textContent=limit;$("dailyCount").textContent=count+" of "+limit+" chores chosen today.";
+ const limit=dailyLimit(),count=todaysChores().length,selected=chosenChores().length,choiceLimit=isWeekend()?2:1;$("dailyLimit").textContent=limit;$("dailyCount").textContent=count+" of "+limit+" chores today ("+selected+" of "+choiceLimit+" chosen).";
  $("pickGrid").innerHTML="";
- defaults.forEach(([name,emoji,amount])=>{const b=document.createElement("button");b.className="pick";b.innerHTML='<span class="emoji">'+emoji+'</span><strong></strong><small></small>';b.querySelector("strong").textContent=name;b.querySelector("small").textContent=money(appData.prices[name]??amount)+" pocket money";b.onclick=()=>addChore(name,emoji,appData.prices[name]??amount);$("pickGrid").append(b);});
+ defaults.forEach(([name,emoji,amount])=>{const b=document.createElement("button");b.className="pick";b.innerHTML='<span class="emoji">'+emoji+'</span><strong></strong><small></small>';b.querySelector("strong").textContent=name;b.querySelector("small").textContent=money(appData.prices[name]??3.33)+" pocket money";b.disabled=selected>=choiceLimit;b.style.opacity=b.disabled?".45":"1";b.onclick=()=>addChore(name,emoji,appData.prices[name]??3.33);$("pickGrid").append(b);});
  $("choreList").innerHTML="";
  state.chores.filter(c=>c.status!=="approved").forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.emoji+" "+c.name;small.textContent=c.status==="pending"?"Waiting for parent approval":money(c.amount)+" · Ready to do";info.append(strong,small);d.append(info);if(c.status==="todo"){const b=document.createElement("button");b.className="secondary";b.textContent="I did it!";b.onclick=()=>{c.status="pending";save();};d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Awaiting check"}));$("choreList").append(d);});
  const pending=state.chores.filter(c=>c.status==="pending");$("pendingCount").textContent=pending.length+" waiting";$("approvalList").innerHTML="";
@@ -64,7 +71,7 @@ function render(){
  pending.forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.name;small.textContent="Pocket money: "+money(c.amount);info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve";b.onclick=()=>{c.status="approved";state.cash+=Number(c.amount);save();};d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
  document.querySelectorAll(".parent-only").forEach(el=>el.classList.toggle("hidden",!parentMode));$("parentToggle").textContent=parentMode?"Parent mode on":"Parent mode";
 }
-function addChore(name,emoji,amount){if(todaysChores().length>=dailyLimit()){ $("message").textContent="Daily limit reached for "+state.name+".";alert(state.name+" can choose up to "+dailyLimit()+" chores today.");return;}if(todaysChores().some(c=>c.name.toLowerCase()===name.toLowerCase())){$("message").textContent="That chore is already on today's list.";return;}state.chores.push({name,emoji,amount:Number(amount),status:"todo",date:localDateKey()});save();}
+function addChore(name,emoji,amount){const choiceLimit=isWeekend()?2:1;if(chosenChores().length>=choiceLimit){$("message").textContent=state.name+" has chosen all their extra chores for today.";alert(state.name+" can choose "+choiceLimit+" extra chores today.");return;}if(todaysChores().some(c=>c.name.toLowerCase()===name.toLowerCase())){$("message").textContent="That chore is already on today's list.";return;}state.chores.push({name,emoji,amount:Number(amount),status:"todo",date:localDateKey(),fixed:false});save();}
 $("childSelect").onchange=e=>{appData.profiles[appData.activeId]=state;appData.activeId=e.target.value;state=appData.profiles[appData.activeId];render();};
 $("addChild").onclick=()=>{$("addChildForm").classList.remove("hidden");$("childName").value="";$("childName").focus();};
 $("saveChild").onclick=()=>{const name=$("childName").value.trim();if(!name){$("childName").focus();return;}const id="child-"+Date.now();appData.profiles[id]=blankChild(name);appData.activeId=id;state=appData.profiles[id];$("addChildForm").classList.add("hidden");save();};
