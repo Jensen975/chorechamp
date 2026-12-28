@@ -34,6 +34,14 @@
     .meta { display:block; color:var(--muted); font-size:.83rem; margin-top:2px; }
     .reward { color:#8a6412; background:#fff4d5; border-radius:10px; padding:6px 9px; font-size:.8rem; font-weight:850; white-space:nowrap; }
     .empty { display:none; background:white; border:1px dashed #cbd9ce; border-radius:16px; padding:18px; color:var(--muted); text-align:center; }
+    .pick-grid,.reward-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .pick,.reward-option { text-align:left; border:1px solid var(--line); border-radius:16px; padding:13px; background:white; color:var(--ink); cursor:pointer; }
+    .pick:active,.reward-option:active { transform:scale(.98); }
+    .pick strong,.reward-option strong { display:block; margin:4px 0; }
+    .pick small,.reward-option small { color:var(--muted); }
+    .pick .emoji,.reward-option .emoji { font-size:1.5rem; }
+    .reward-option { border-color:#f0dfb2; background:#fffaf0; }
+    .hint { color:var(--muted); font-size:.88rem; margin:5px 0 12px; }
     .bottom { margin-top:25px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
     .tile { text-align:left; border:1px solid var(--line); border-radius:18px; padding:16px; background:white; color:var(--ink); cursor:pointer; }
     .tile span { display:block; font-size:1.5rem; margin-bottom:7px; }
@@ -60,56 +68,100 @@
       </div>
     </section>
     <section>
-      <div class="section-head">
-        <h2>Today's chores</h2>
-        <button class="add" id="addChore">+ Add chore</button>
+      <div class="section-head"><h2>Choose your chores</h2></div>
+      <p class="hint">Pick the jobs you'd like to do. You can choose more than one!</p>
+      <div class="pick-grid" id="pickGrid">
+        <button class="pick" data-name="Tidy bedroom" data-points="10"><span class="emoji">🛏️</span><strong>Tidy bedroom</strong><small>10 points</small></button>
+        <button class="pick" data-name="Feed the pet" data-points="5"><span class="emoji">🐾</span><strong>Feed the pet</strong><small>5 points</small></button>
+        <button class="pick" data-name="Clear the table" data-points="10"><span class="emoji">🍽️</span><strong>Clear the table</strong><small>10 points</small></button>
+        <button class="pick" data-name="Put shoes away" data-points="5"><span class="emoji">👟</span><strong>Put shoes away</strong><small>5 points</small></button>
+        <button class="pick" data-name="Water the plants" data-points="5"><span class="emoji">🪴</span><strong>Water the plants</strong><small>5 points</small></button>
+        <button class="pick" data-name="Take out rubbish" data-points="10"><span class="emoji">🗑️</span><strong>Take out rubbish</strong><small>10 points</small></button>
       </div>
-      <div class="chores" id="chores">
-        <article class="chore" data-points="10"><button class="check" aria-label="Mark tidy bedroom complete"></button><div class="task-wrap"><span class="task">Tidy bedroom</span><span class="meta">A little room reset</span></div><span class="reward">+10 pts</span></article>
-        <article class="chore" data-points="5"><button class="check" aria-label="Mark feed the pet complete"></button><div class="task-wrap"><span class="task">Feed the pet</span><span class="meta">Keep our friend happy</span></div><span class="reward">+5 pts</span></article>
-        <article class="chore" data-points="10"><button class="check" aria-label="Mark clear the table complete"></button><div class="task-wrap"><span class="task">Clear the table</span><span class="meta">Teamwork after meals</span></div><span class="reward">+10 pts</span></article>
-        <article class="chore" data-points="5"><button class="check" aria-label="Mark put shoes away complete"></button><div class="task-wrap"><span class="task">Put shoes away</span><span class="meta">Everything in its place</span></div><span class="reward">+5 pts</span></article>
-      </div>
+      <div class="section-head"><h2>My chosen chores</h2><button class="add" id="addChore">+ Custom chore</button></div>
+      <div class="chores" id="chores"></div>
       <div class="empty" id="empty">All done! You're a family of champions. 🎉</div>
     </section>
+    <section>
+      <div class="section-head"><h2>Choose your reward</h2></div>
+      <p class="hint">Save your points for pocket money or a special treat.</p>
+      <div class="reward-grid">
+        <button class="reward-option" id="money"><span class="emoji">💰</span><strong>Pocket money</strong><small>Save up and earn cash</small></button>
+        <button class="reward-option" id="treat"><span class="emoji">🍦</span><strong>Treats</strong><small>Choose a yummy reward</small></button>
+      </div>
+      <p class="hint" id="rewardMessage" aria-live="polite">A parent will confirm reward values and approve completed chores.</p>
+    </section>
     <section class="bottom" aria-label="More family activities">
-      <button class="tile" id="rewards"><span>🎁</span><strong>Rewards shop</strong><small>See what points can earn</small></button>
       <button class="tile" id="games"><span>🎮</span><strong>Family games</strong><small>Make the day more fun</small></button>
+      <button class="tile" id="rewards"><span>⭐</span><strong>My progress</strong><small>Keep track of your points</small></button>
     </section>
     <footer>Chore Champ · A little help makes a big difference.</footer>
   </main>
   <script>
     const chores = document.getElementById('chores');
     const pointsDisplay = document.getElementById('points');
+    const chosen = new Set();
     let points = 0;
     function refresh() {
       pointsDisplay.textContent = points + ' pts';
       document.getElementById('empty').style.display =
         [...chores.children].length > 0 && [...chores.children].every(item => item.classList.contains('done')) ? 'block' : 'none';
     }
+    function addSelectedChore(name, amount) {
+      if (chosen.has(name)) return;
+      chosen.add(name);
+      const card = document.createElement('article');
+      card.className = 'chore';
+      card.dataset.points = String(amount);
+      const check = document.createElement('button');
+      check.className = 'check';
+      check.setAttribute('aria-label', 'Mark ' + name + ' complete');
+      const wrap = document.createElement('div');
+      wrap.className = 'task-wrap';
+      const task = document.createElement('span');
+      task.className = 'task';
+      task.textContent = name;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = 'Chosen by you · waiting to be done';
+      wrap.append(task, meta);
+      const reward = document.createElement('span');
+      reward.className = 'reward';
+      reward.textContent = '+' + amount + ' pts';
+      card.append(check, wrap, reward);
+      chores.appendChild(card);
+      refresh();
+    }
+    document.getElementById('pickGrid').addEventListener('click', event => {
+      const pick = event.target.closest('.pick');
+      if (pick) addSelectedChore(pick.dataset.name, Number(pick.dataset.points));
+    });
     chores.addEventListener('click', event => {
       const button = event.target.closest('.check');
       if (!button) return;
       const card = button.closest('.chore');
-      const wasDone = card.classList.toggle('done');
+      if (card.classList.contains('done')) return;
+      card.classList.add('done');
       const amount = Number(card.dataset.points || 0);
-      points += wasDone ? amount : -amount;
-      button.textContent = wasDone ? '✓' : '';
-      button.setAttribute('aria-pressed', String(wasDone));
+      points += amount;
+      button.textContent = '✓';
+      button.setAttribute('aria-pressed', 'true');
+      card.querySelector('.meta').textContent = 'Completed · parent approval needed';
       refresh();
     });
     document.getElementById('addChore').addEventListener('click', () => {
-      const name = prompt('What chore would you like to add?');
-      if (!name || !name.trim()) return;
-      const card = document.createElement('article');
-      card.className = 'chore';
-      card.dataset.points = '5';
-      card.innerHTML = '<button class="check" aria-label="Mark chore complete"></button><div class="task-wrap"><span class="task"></span><span class="meta">New family chore</span></div><span class="reward">+5 pts</span>';
-      card.querySelector('.task').textContent = name.trim();
-      chores.appendChild(card);
-      refresh();
+      const name = prompt('What chore would you like to choose?');
+      if (name && name.trim()) addSelectedChore(name.trim(), 5);
     });
-    document.getElementById('rewards').addEventListener('click', () => alert('The rewards shop is coming soon!'));
+    document.getElementById('money').addEventListener('click', () => {
+      document.getElementById('rewardMessage').textContent = 'Pocket money selected! Your parent can set how many points each dollar costs.';
+    });
+    document.getElementById('treat').addEventListener('click', () => {
+      document.getElementById('rewardMessage').textContent = 'Treats selected! Your parent can add treats and set their point values.';
+    });
+    document.getElementById('rewards').addEventListener('click', () => {
+      document.getElementById('rewardMessage').textContent = 'Your points are shown above. The rewards shop will let you redeem them once a parent sets it up.';
+    });
     document.getElementById('games').addEventListener('click', () => alert('Family games are coming soon!'));
     refresh();
   </script>
