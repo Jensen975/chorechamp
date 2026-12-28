@@ -63,7 +63,7 @@
       <h1 id="welcome">Little jobs.<br>Big champions.</h1>
       <p class="sub">Make teamwork feel like a game.</p>
       <div class="points">
-        <div><small>Family points earned</small><strong id="points">0 pts</strong></div>
+        <div><small>Pocket money earned from chores</small><strong id="cash">$0.00</strong><small style="margin-top:5px">Treat points from games: <b id="points">0 pts</b></small></div>
         <div class="trophy" aria-hidden="true">🏆</div>
       </div>
     </section>
@@ -71,39 +71,42 @@
       <div class="section-head"><h2>Choose your chores</h2></div>
       <p class="hint">Pick the jobs you'd like to do. You can choose more than one!</p>
       <div class="pick-grid" id="pickGrid">
-        <button class="pick" data-name="Tidy bedroom" data-points="10"><span class="emoji">🛏️</span><strong>Tidy bedroom</strong><small>10 points</small></button>
-        <button class="pick" data-name="Feed the pet" data-points="5"><span class="emoji">🐾</span><strong>Feed the pet</strong><small>5 points</small></button>
-        <button class="pick" data-name="Clear the table" data-points="10"><span class="emoji">🍽️</span><strong>Clear the table</strong><small>10 points</small></button>
-        <button class="pick" data-name="Put shoes away" data-points="5"><span class="emoji">👟</span><strong>Put shoes away</strong><small>5 points</small></button>
-        <button class="pick" data-name="Water the plants" data-points="5"><span class="emoji">🪴</span><strong>Water the plants</strong><small>5 points</small></button>
-        <button class="pick" data-name="Take out rubbish" data-points="10"><span class="emoji">🗑️</span><strong>Take out rubbish</strong><small>10 points</small></button>
+        <button class="pick" data-name="Tidy bedroom" data-cash="1.00"><span class="emoji">🛏️</span><strong>Tidy bedroom</strong><small>$1.00 pocket money</small></button>
+        <button class="pick" data-name="Feed the pet" data-cash="0.50"><span class="emoji">🐾</span><strong>Feed the pet</strong><small>$0.50 pocket money</small></button>
+        <button class="pick" data-name="Clear the table" data-cash="1.00"><span class="emoji">🍽️</span><strong>Clear the table</strong><small>$1.00 pocket money</small></button>
+        <button class="pick" data-name="Put shoes away" data-cash="0.50"><span class="emoji">👟</span><strong>Put shoes away</strong><small>$0.50 pocket money</small></button>
+        <button class="pick" data-name="Water the plants" data-cash="0.50"><span class="emoji">🪴</span><strong>Water the plants</strong><small>$0.50 pocket money</small></button>
+        <button class="pick" data-name="Take out rubbish" data-cash="1.00"><span class="emoji">🗑️</span><strong>Take out rubbish</strong><small>$1.00 pocket money</small></button>
       </div>
       <div class="section-head"><h2>My chosen chores</h2><button class="add" id="addChore">+ Custom chore</button></div>
       <div class="chores" id="chores"></div>
       <div class="empty" id="empty">All done! You're a family of champions. 🎉</div>
     </section>
     <section>
-      <div class="section-head"><h2>Choose your reward</h2></div>
-      <p class="hint">Save your points for pocket money or a special treat.</p>
+      <div class="section-head"><h2>Treat shop</h2></div>
+      <p class="hint">Spend points earned by playing games. Chore money is kept separate!</p>
       <div class="reward-grid">
-        <button class="reward-option" id="money"><span class="emoji">💰</span><strong>Pocket money</strong><small>Save up and earn cash</small></button>
-        <button class="reward-option" id="treat"><span class="emoji">🍦</span><strong>Treats</strong><small>Choose a yummy reward</small></button>
+        <button class="reward-option" data-cost="10" data-treat="Choose a small treat"><span class="emoji">🍬</span><strong>Small treat</strong><small>10 game points</small></button>
+        <button class="reward-option" data-cost="25" data-treat="Choose an ice cream"><span class="emoji">🍦</span><strong>Ice cream</strong><small>25 game points</small></button>
+        <button class="reward-option" data-cost="40" data-treat="Choose a movie-night snack"><span class="emoji">🍿</span><strong>Movie snack</strong><small>40 game points</small></button>
+        <button class="reward-option" data-cost="60" data-treat="Choose a special treat"><span class="emoji">🎁</span><strong>Special treat</strong><small>60 game points</small></button>
       </div>
-      <p class="hint" id="rewardMessage" aria-live="polite">A parent will confirm reward values and approve completed chores.</p>
+      <p class="hint" id="rewardMessage" aria-live="polite">A parent will approve treat redemptions.</p>
     </section>
     <section class="bottom" aria-label="More family activities">
-      <button class="tile" id="games"><span>🎮</span><strong>Family games</strong><small>Make the day more fun</small></button>
-      <button class="tile" id="rewards"><span>⭐</span><strong>My progress</strong><small>Keep track of your points</small></button>
+      <button class="tile" id="games"><span>🎮</span><strong>Play a quick game</strong><small>Win points for the treat shop</small></button>
+      <button class="tile" id="rewards"><span>⭐</span><strong>My progress</strong><small>See pocket money and game points</small></button>
     </section>
     <footer>Chore Champ · A little help makes a big difference.</footer>
   </main>
   <script>
     const chores = document.getElementById('chores');
-    const pointsDisplay = document.getElementById('points');
-    const chosen = new Set();
+    let cash = 0;
     let points = 0;
+    const chosen = new Set();
     function refresh() {
-      pointsDisplay.textContent = points + ' pts';
+      document.getElementById('cash').textContent = '$' + cash.toFixed(2);
+      document.getElementById('points').textContent = points + ' pts';
       document.getElementById('empty').style.display =
         [...chores.children].length > 0 && [...chores.children].every(item => item.classList.contains('done')) ? 'block' : 'none';
     }
@@ -112,7 +115,7 @@
       chosen.add(name);
       const card = document.createElement('article');
       card.className = 'chore';
-      card.dataset.points = String(amount);
+      card.dataset.cash = String(amount);
       const check = document.createElement('button');
       check.className = 'check';
       check.setAttribute('aria-label', 'Mark ' + name + ' complete');
@@ -127,14 +130,14 @@
       wrap.append(task, meta);
       const reward = document.createElement('span');
       reward.className = 'reward';
-      reward.textContent = '+' + amount + ' pts';
+      reward.textContent = '+$' + amount.toFixed(2);
       card.append(check, wrap, reward);
       chores.appendChild(card);
       refresh();
     }
     document.getElementById('pickGrid').addEventListener('click', event => {
       const pick = event.target.closest('.pick');
-      if (pick) addSelectedChore(pick.dataset.name, Number(pick.dataset.points));
+      if (pick) addSelectedChore(pick.dataset.name, Number(pick.dataset.cash));
     });
     chores.addEventListener('click', event => {
       const button = event.target.closest('.check');
@@ -142,8 +145,7 @@
       const card = button.closest('.chore');
       if (card.classList.contains('done')) return;
       card.classList.add('done');
-      const amount = Number(card.dataset.points || 0);
-      points += amount;
+      cash += Number(card.dataset.cash || 0);
       button.textContent = '✓';
       button.setAttribute('aria-pressed', 'true');
       card.querySelector('.meta').textContent = 'Completed · parent approval needed';
@@ -151,18 +153,39 @@
     });
     document.getElementById('addChore').addEventListener('click', () => {
       const name = prompt('What chore would you like to choose?');
-      if (name && name.trim()) addSelectedChore(name.trim(), 5);
+      if (!name || !name.trim()) return;
+      const amount = Number(prompt('How much pocket money is this chore worth? Enter dollars, e.g. 0.50', '0.50'));
+      if (Number.isFinite(amount) && amount >= 0 && amount <= 100) addSelectedChore(name.trim(), amount);
     });
-    document.getElementById('money').addEventListener('click', () => {
-      document.getElementById('rewardMessage').textContent = 'Pocket money selected! Your parent can set how many points each dollar costs.';
+    document.getElementById('games').addEventListener('click', () => {
+      const a = Math.floor(Math.random() * 8) + 2;
+      const b = Math.floor(Math.random() * 8) + 2;
+      const answer = prompt('Quick maths challenge! What is ' + a + ' + ' + b + '?');
+      if (answer === null) return;
+      if (Number(answer.trim()) === a + b) {
+        points += 5;
+        document.getElementById('rewardMessage').textContent = 'Correct! You earned 5 treat points. Great work!';
+      } else {
+        document.getElementById('rewardMessage').textContent = 'Good try! No points this round. Have another go!';
+      }
+      refresh();
     });
-    document.getElementById('treat').addEventListener('click', () => {
-      document.getElementById('rewardMessage').textContent = 'Treats selected! Your parent can add treats and set their point values.';
+    document.querySelector('.reward-grid').addEventListener('click', event => {
+      const item = event.target.closest('[data-cost]');
+      if (!item) return;
+      const cost = Number(item.dataset.cost);
+      if (points < cost) {
+        document.getElementById('rewardMessage').textContent = 'You need ' + (cost - points) + ' more game points for this treat.';
+        return;
+      }
+      if (!confirm('Spend ' + cost + ' points to ' + item.dataset.treat + '? Ask a parent to approve.')) return;
+      points -= cost;
+      document.getElementById('rewardMessage').textContent = item.dataset.treat + ' requested! A parent needs to approve it.';
+      refresh();
     });
     document.getElementById('rewards').addEventListener('click', () => {
-      document.getElementById('rewardMessage').textContent = 'Your points are shown above. The rewards shop will let you redeem them once a parent sets it up.';
+      document.getElementById('rewardMessage').textContent = 'Pocket money earned: $' + cash.toFixed(2) + '. Treat game points: ' + points + '.';
     });
-    document.getElementById('games').addEventListener('click', () => alert('Family games are coming soon!'));
     refresh();
   </script>
 </body>
