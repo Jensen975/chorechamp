@@ -68,7 +68,8 @@
       </div>
     </section>
     <section>
-      <div class="section-head"><h2>Choose your chores</h2></div>
+      <div class="section-head"><h2>Choose your chores</h2><button class="add" id="cashSettings">⚙ Set cash amounts</button></div>
+      <p class="hint">Parents can set how much each job earns. Children choose which jobs to do.</p>
       <p class="hint">Pick the jobs you'd like to do. You can choose more than one!</p>
       <div class="pick-grid" id="pickGrid">
         <button class="pick" data-name="Tidy bedroom" data-cash="1.00"><span class="emoji">🛏️</span><strong>Tidy bedroom</strong><small>$1.00 pocket money</small></button>
@@ -104,6 +105,126 @@
     let cash = 0;
     let points = 0;
     const chosen = new Set();
+    const cashSettingsKey = 'chorechamp-cash-settings';
+    const defaultCash = {
+      'Tidy bedroom': 1.00, 'Feed the pet': 0.50, 'Clear the table': 1.00,
+      'Put shoes away': 0.50, 'Water the plants': 0.50, 'Take out rubbish': 1.00
+    };
+    let choreCash = { ...defaultCash };
+    try {
+      const savedCash = JSON.parse(localStorage.getItem(cashSettingsKey) || '{}');
+      choreCash = { ...defaultCash, ...savedCash };
+    } catch (error) {}
+    function displayCashSettings() {
+      document.querySelectorAll('#pickGrid .pick').forEach(pick => {
+        const amount = choreCash[pick.dataset.name] ?? Number(pick.dataset.cash);
+        pick.dataset.cash = amount.toFixed(2);
+        pick.querySelector('small').textContent = '
+      document.getElementById('cash').textContent = '$' + cash.toFixed(2);
+      document.getElementById('points').textContent = points + ' pts';
+      document.getElementById('empty').style.display =
+        [...chores.children].length > 0 && [...chores.children].every(item => item.classList.contains('done')) ? 'block' : 'none';
+    }
+    function addSelectedChore(name, amount) {
+      if (chosen.has(name)) return;
+      chosen.add(name);
+      const card = document.createElement('article');
+      card.className = 'chore';
+      card.dataset.cash = String(amount);
+      const check = document.createElement('button');
+      check.className = 'check';
+      check.setAttribute('aria-label', 'Mark ' + name + ' complete');
+      const wrap = document.createElement('div');
+      wrap.className = 'task-wrap';
+      const task = document.createElement('span');
+      task.className = 'task';
+      task.textContent = name;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = 'Chosen by you · waiting to be done';
+      wrap.append(task, meta);
+      const reward = document.createElement('span');
+      reward.className = 'reward';
+      reward.textContent = '+$' + amount.toFixed(2);
+      card.append(check, wrap, reward);
+      chores.appendChild(card);
+      refresh();
+    }
+    document.getElementById('pickGrid').addEventListener('click', event => {
+      const pick = event.target.closest('.pick');
+      if (pick) addSelectedChore(pick.dataset.name, Number(pick.dataset.cash));
+    });
+    chores.addEventListener('click', event => {
+      const button = event.target.closest('.check');
+      if (!button) return;
+      const card = button.closest('.chore');
+      if (card.classList.contains('done')) return;
+      card.classList.add('done');
+      cash += Number(card.dataset.cash || 0);
+      button.textContent = '✓';
+      button.setAttribute('aria-pressed', 'true');
+      card.querySelector('.meta').textContent = 'Completed · parent approval needed';
+      refresh();
+    });
+    document.getElementById('addChore').addEventListener('click', () => {
+      const name = prompt('What chore would you like to choose?');
+      if (!name || !name.trim()) return;
+      const amount = Number(prompt('How much pocket money is this chore worth? Enter dollars, e.g. 0.50', '0.50'));
+      if (Number.isFinite(amount) && amount >= 0 && amount <= 100) addSelectedChore(name.trim(), amount);
+    });
+    document.getElementById('games').addEventListener('click', () => {
+      const a = Math.floor(Math.random() * 8) + 2;
+      const b = Math.floor(Math.random() * 8) + 2;
+      const answer = prompt('Quick maths challenge! What is ' + a + ' + ' + b + '?');
+      if (answer === null) return;
+      if (Number(answer.trim()) === a + b) {
+        points += 5;
+        document.getElementById('rewardMessage').textContent = 'Correct! You earned 5 treat points. Great work!';
+      } else {
+        document.getElementById('rewardMessage').textContent = 'Good try! No points this round. Have another go!';
+      }
+      refresh();
+    });
+    document.querySelector('.reward-grid').addEventListener('click', event => {
+      const item = event.target.closest('[data-cost]');
+      if (!item) return;
+      const cost = Number(item.dataset.cost);
+      if (points < cost) {
+        document.getElementById('rewardMessage').textContent = 'You need ' + (cost - points) + ' more game points for this treat.';
+        return;
+      }
+      if (!confirm('Spend ' + cost + ' points to ' + item.dataset.treat + '? Ask a parent to approve.')) return;
+      points -= cost;
+      document.getElementById('rewardMessage').textContent = item.dataset.treat + ' requested! A parent needs to approve it.';
+      refresh();
+    });
+    document.getElementById('rewards').addEventListener('click', () => {
+      document.getElementById('rewardMessage').textContent = 'Pocket money earned: $' + cash.toFixed(2) + '. Treat game points: ' + points + '.';
+    });
+    refresh();
+  </script>
+</body>
+</html> + amount.toFixed(2) + ' pocket money';
+      });
+    }
+    displayCashSettings();
+    document.getElementById('cashSettings').addEventListener('click', () => {
+      const updated = { ...choreCash };
+      for (const name of Object.keys(defaultCash)) {
+        const entered = prompt('Set pocket money for: ' + name + '\\nEnter dollars (e.g. 0.50 or 2.00):', (updated[name] ?? defaultCash[name]).toFixed(2));
+        if (entered === null) return;
+        const amount = Number(entered);
+        if (!Number.isFinite(amount) || amount < 0 || amount > 100) {
+          alert('Please enter an amount between $0.00 and $100.00. No changes were saved.');
+          return;
+        }
+        updated[name] = Math.round(amount * 100) / 100;
+      }
+      choreCash = updated;
+      localStorage.setItem(cashSettingsKey, JSON.stringify(choreCash));
+      displayCashSettings();
+      alert('Your chore pocket money amounts have been saved on this device.');
+    });
     function refresh() {
       document.getElementById('cash').textContent = '$' + cash.toFixed(2);
       document.getElementById('points').textContent = points + ' pts';
