@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7ef">
+  <title>Chore Champ</title>
+  <style>
+    :root { color-scheme: light; --ink:#24332d; --muted:#718078; --green:#26734d; --mint:#e5f2e9; --gold:#f6c85f; --paper:#fff; --line:#e8eee8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f5f7ef; color:var(--ink); font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .app { width:min(100%,760px); margin:auto; padding:24px 18px 48px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:28px; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:850; font-size:1.25rem; letter-spacing:-.04em; }
+    .logo { display:grid; place-items:center; width:42px; height:42px; border-radius:14px; background:var(--green); color:white; font-size:23px; }
+    .avatar { border:0; background:#e6e9dc; border-radius:50%; width:42px; height:42px; font-weight:800; color:var(--ink); }
+    .eyebrow { color:var(--green); text-transform:uppercase; font-size:.75rem; font-weight:800; letter-spacing:.12em; }
+    h1 { font-size:clamp(2rem,7vw,3rem); line-height:1.05; letter-spacing:-.06em; margin:7px 0 8px; }
+    .sub { color:var(--muted); margin:0 0 22px; }
+    .points { background:var(--green); color:white; border-radius:22px; padding:20px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 10px 24px #26734d20; }
+    .points small { opacity:.82; display:block; font-weight:650; }
+    .points strong { font-size:2rem; letter-spacing:-.05em; }
+    .trophy { font-size:2.5rem; }
+    .section-head { display:flex; justify-content:space-between; align-items:center; margin:28px 0 13px; }
+    h2 { margin:0; font-size:1.15rem; letter-spacing:-.03em; }
+    .link { border:0; background:transparent; color:var(--green); font-weight:750; cursor:pointer; padding:8px 0; }
+    .chores { display:grid; gap:10px; }
+    .chore { display:flex; align-items:center; gap:13px; background:var(--paper); border:1px solid var(--line); border-radius:17px; padding:14px; }
+    .check { width:28px; height:28px; border:2px solid #b8c9bd; border-radius:9px; background:white; flex:0 0 auto; cursor:pointer; color:white; font-weight:900; }
+    .chore.done .check { background:var(--green); border-color:var(--green); }
+    .chore.done .task { text-decoration:line-through; color:#89958e; }
+    .task-wrap { flex:1; min-width:0; }
+    .task { display:block; font-weight:750; }
+    .meta { display:block; color:var(--muted); font-size:.83rem; margin-top:2px; }
+    .reward { color:#8a6412; background:#fff4d5; border-radius:10px; padding:6px 9px; font-size:.8rem; font-weight:850; white-space:nowrap; }
+    .empty { display:none; background:white; border:1px dashed #cbd9ce; border-radius:16px; padding:18px; color:var(--muted); text-align:center; }
+    .bottom { margin-top:25px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .tile { text-align:left; border:1px solid var(--line); border-radius:18px; padding:16px; background:white; color:var(--ink); cursor:pointer; }
+    .tile span { display:block; font-size:1.5rem; margin-bottom:7px; }
+    .tile strong { display:block; }
+    .tile small { color:var(--muted); }
+    .add { border:0; border-radius:13px; background:var(--gold); color:#45330a; font-weight:850; padding:10px 14px; cursor:pointer; }
+    footer { color:var(--muted); font-size:.8rem; text-align:center; margin-top:30px; }
+    @media (min-width:600px) { .app { padding-top:34px; } .chores { grid-template-columns:1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand"><div class="logo">★</div> Chore Champ</div>
+      <button class="avatar" aria-label="Family profile" title="Family profile">☺</button>
+    </header>
+    <section aria-labelledby="welcome">
+      <div class="eyebrow">Your family HQ</div>
+      <h1 id="welcome">Little jobs.<br>Big champions.</h1>
+      <p class="sub">Make teamwork feel like a game.</p>
+      <div class="points">
+        <div><small>Family points earned</small><strong id="points">0 pts</strong></div>
+        <div class="trophy" aria-hidden="true">🏆</div>
+      </div>
+    </section>
+    <section>
+      <div class="section-head">
+        <h2>Today's chores</h2>
+        <button class="add" id="addChore">+ Add chore</button>
+      </div>
+      <div class="chores" id="chores">
+        <article class="chore" data-points="10"><button class="check" aria-label="Mark tidy bedroom complete"></button><div class="task-wrap"><span class="task">Tidy bedroom</span><span class="meta">A little room reset</span></div><span class="reward">+10 pts</span></article>
+        <article class="chore" data-points="5"><button class="check" aria-label="Mark feed the pet complete"></button><div class="task-wrap"><span class="task">Feed the pet</span><span class="meta">Keep our friend happy</span></div><span class="reward">+5 pts</span></article>
+        <article class="chore" data-points="10"><button class="check" aria-label="Mark clear the table complete"></button><div class="task-wrap"><span class="task">Clear the table</span><span class="meta">Teamwork after meals</span></div><span class="reward">+10 pts</span></article>
+        <article class="chore" data-points="5"><button class="check" aria-label="Mark put shoes away complete"></button><div class="task-wrap"><span class="task">Put shoes away</span><span class="meta">Everything in its place</span></div><span class="reward">+5 pts</span></article>
+      </div>
+      <div class="empty" id="empty">All done! You're a family of champions. 🎉</div>
+    </section>
+    <section class="bottom" aria-label="More family activities">
+      <button class="tile" id="rewards"><span>🎁</span><strong>Rewards shop</strong><small>See what points can earn</small></button>
+      <button class="tile" id="games"><span>🎮</span><strong>Family games</strong><small>Make the day more fun</small></button>
+    </section>
+    <footer>Chore Champ · A little help makes a big difference.</footer>
+  </main>
+  <script>
+    const chores = document.getElementById('chores');
+    const pointsDisplay = document.getElementById('points');
+    let points = 0;
+    function refresh() {
+      pointsDisplay.textContent = points + ' pts';
+      document.getElementById('empty').style.display =
+        [...chores.children].length > 0 && [...chores.children].every(item => item.classList.contains('done')) ? 'block' : 'none';
+    }
+    chores.addEventListener('click', event => {
+      const button = event.target.closest('.check');
+      if (!button) return;
+      const card = button.closest('.chore');
+      const wasDone = card.classList.toggle('done');
+      const amount = Number(card.dataset.points || 0);
+      points += wasDone ? amount : -amount;
+      button.textContent = wasDone ? '✓' : '';
+      button.setAttribute('aria-pressed', String(wasDone));
+      refresh();
+    });
+    document.getElementById('addChore').addEventListener('click', () => {
+      const name = prompt('What chore would you like to add?');
+      if (!name || !name.trim()) return;
+      const card = document.createElement('article');
+      card.className = 'chore';
+      card.dataset.points = '5';
+      card.innerHTML = '<button class="check" aria-label="Mark chore complete"></button><div class="task-wrap"><span class="task"></span><span class="meta">New family chore</span></div><span class="reward">+5 pts</span>';
+      card.querySelector('.task').textContent = name.trim();
+      chores.appendChild(card);
+      refresh();
+    });
+    document.getElementById('rewards').addEventListener('click', () => alert('The rewards shop is coming soon!'));
+    document.getElementById('games').addEventListener('click', () => alert('Family games are coming soon!'));
+    refresh();
+  </script>
+</body>
+</html>
