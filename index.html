@@ -44,7 +44,7 @@ try{
 }catch{appData={profiles:{"child-1":blankChild("Child 1")},activeId:"child-1",prices:{...basePrices}};}
 appData.profiles=appData.profiles||{"child-1":blankChild("Child 1")};
 appData.activeId=appData.activeId||Object.keys(appData.profiles)[0];
-appData.prices={...basePrices,...(appData.prices||{})};
+appData.prices={...(appData.prices||{}),...basePrices};
 state=appData.profiles[appData.activeId];
 function save(){appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));render();}
 function money(n){return "$"+Number(n).toFixed(2);}
