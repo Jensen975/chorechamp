@@ -116,4 +116,120 @@ $("triviaGame").onclick=()=>{const set=triviaSets[difficulty()],item=set[Math.fl
 const wordSets={easy:["planet","journey","library","picture","diamond"],medium:["astronomy","ecosystem","velocity","microscope","algorithm"],hard:["photosynthesis","consequence","hypothesis","architecture","conscientious"]};
 $("wordGame").onclick=()=>{const list=wordSets[difficulty()],word=list[Math.floor(Math.random()*list.length)];let scrambled=word;while(scrambled===word)scrambled=word.split("").sort(()=>Math.random()-.5).join("");const raw=prompt("Unscramble this word: "+scrambled);if(raw!==null)awardGame(raw.trim().toLowerCase()===word,"The word was "+word+".");};
 render();
-</script></body></html>
+</script>
+<style>
+#ccLoginGate{position:fixed;inset:0;z-index:99999;background:#f5f7ef;display:grid;place-items:center;padding:20px}
+#ccLoginGate .cc-login-card{width:min(100%,420px);background:#fff;border:1px solid #e8eee8;border-radius:20px;padding:24px;box-shadow:0 12px 40px #24332d18}
+#ccLoginGate input{display:block;width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ccd8cf;border-radius:10px;font:inherit;font-size:16px}
+#ccLoginGate button{width:100%;padding:13px;border:0;border-radius:11px;background:#26734d;color:#fff;font:inherit;font-weight:800}
+#ccLoginGate .cc-login-error{color:#a32626;white-space:pre-wrap;font-size:.9rem}
+</style>
+<div id="ccLoginGate">
+ <div class="cc-login-card">
+  <div style="font-size:1.5rem;font-weight:850;margin-bottom:8px">★ Chore Champ</div>
+  <h2 style="margin:0 0 8px">Sign in to your family</h2>
+  <p style="color:#718078;margin:0 0 18px">Use the email and password for your Chore Champ account.</p>
+  <form id="ccLoginForm">
+   <label for="ccEmail">Email address</label>
+   <input id="ccEmail" type="email" autocomplete="username" required>
+   <label for="ccPassword">Password</label>
+   <input id="ccPassword" type="password" autocomplete="current-password" required>
+   <button id="ccSignIn" type="submit">Sign in</button>
+  </form>
+  <p id="ccLoginError" class="cc-login-error" role="alert"></p>
+ </div>
+</div>
+<script>
+(async function(){
+ const FAMILY_ID="193e4778-52ab-4d46-931d-3c87bd25d7c2";
+ const SUPABASE_URL="https://axqqznppznbcwyjiiclo.supabase.co";
+ const SUPABASE_KEY="sb_publishable_H_9uimU2nkQ-2c444qo_BQ_fcJmBjSv";
+ const gate=document.getElementById("ccLoginGate");
+ const form=document.getElementById("ccLoginForm");
+ const errorBox=document.getElementById("ccLoginError");
+ const signInButton=document.getElementById("ccSignIn");
+ const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ window.choreChampSupabase=client;
+ function showError(message){errorBox.textContent=message;signInButton.disabled=false;signInButton.textContent="Sign in";}
+ async function loadFamily(user){
+  const memberResult=await client.from("family_members").select("role,profile_id,user_id").eq("family_id",FAMILY_ID).eq("user_id",user.id).maybeSingle();
+  if(memberResult.error) throw memberResult.error;
+  const member=memberResult.data;
+  if(!member) throw new Error("This account is not yet linked to Our Family. Please check with a parent.");
+  const childMembersResult=await client.from("family_members").select("profile_id").eq("family_id",FAMILY_ID).eq("role","child");
+  if(childMembersResult.error) throw childMembersResult.error;
+  if(member.role==="parent"){
+   const stateResult=await client.from("family_child_state").select("profile_id,data").eq("family_id",FAMILY_ID);
+   if(stateResult.error) throw stateResult.error;
+   const serverRows=stateResult.data||[];
+   const serverById=new Map(serverRows.map(row=>[row.profile_id,row.data]));
+   const localProfiles=appData.profiles||{};
+   const rowsToCreate=[];
+   const merged={};
+   for(const child of childMembersResult.data||[]){
+    const profileId=child.profile_id;
+    if(!profileId) continue;
+    const existing=serverById.get(profileId);
+    const local=Object.values(localProfiles).find(p=>String(p.name).toLowerCase()===String(profileId).toLowerCase());
+    if(existing){merged["child-"+profileId]=existing;}
+    else if(local){rowsToCreate.push({family_id:FAMILY_ID,profile_id:profileId,data:local});merged["child-"+profileId]=local;}
+    else {const fresh={name:profileId,cash:0,points:0,chores:[],treatRequests:[],treatHistory:[],dailyGamePoints:0,dailyGameDate:""};rowsToCreate.push({family_id:FAMILY_ID,profile_id:profileId,data:fresh});merged["child-"+profileId]=fresh;}
+   }
+   if(rowsToCreate.length){
+    const writeResult=await client.from("family_child_state").upsert(rowsToCreate,{onConflict:"family_id,profile_id"});
+    if(writeResult.error) throw writeResult.error;
+   }
+   if(Object.keys(merged).length){
+    appData.profiles=merged;
+    appData.activeId=Object.keys(merged)[0];
+    appData.prices=appData.prices||{};
+    localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
+    state=appData.profiles[appData.activeId];
+    parentMode=true;
+    render();
+   }
+   document.getElementById("childSelect").disabled=false;
+   document.getElementById("addChild").classList.add("hidden");
+   document.getElementById("parentToggle").classList.add("hidden");
+  }else if(member.role==="child"){
+   const profileId=member.profile_id;
+   if(!profileId) throw new Error("This child account has no profile linked yet. Please ask a parent to check the family setup.");
+   const childStateResult=await client.from("family_child_state").select("data").eq("family_id",FAMILY_ID).eq("profile_id",profileId).maybeSingle();
+   if(childStateResult.error) throw childStateResult.error;
+   if(!childStateResult.data) throw new Error("The parent has not uploaded this child's information yet. Please sign in as a parent first.");
+   appData.profiles={"child-"+profileId:childStateResult.data.data};
+   appData.activeId="child-"+profileId;
+   appData.prices=appData.prices||{};
+   localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
+   state=appData.profiles[appData.activeId];
+   parentMode=false;
+   render();
+   document.getElementById("childSelect").closest(".panel").querySelector(".head").classList.add("hidden");
+   document.getElementById("childSelect").classList.add("hidden");
+   document.getElementById("addChild").classList.add("hidden");
+   document.getElementById("parentToggle").classList.add("hidden");
+   document.getElementById("customChore").classList.add("hidden");
+   document.querySelectorAll(".parent-only").forEach(el=>el.classList.add("hidden"));
+  }else throw new Error("This account has an unrecognised family role.");
+  gate.remove();
+ }
+ form.addEventListener("submit",async function(event){
+  event.preventDefault();errorBox.textContent="";signInButton.disabled=true;signInButton.textContent="Signing in…";
+  try{
+   const result=await client.auth.signInWithPassword({email:document.getElementById("ccEmail").value.trim(),password:document.getElementById("ccPassword").value});
+   if(result.error) throw result.error;
+   await loadFamily(result.data.user);
+  }catch(error){
+   showError(error.message||"Sign-in failed. Please check your details and try again.");
+  }
+ });
+ const sessionResult=await client.auth.getSession();
+ if(sessionResult.error){showError(sessionResult.error.message);return;}
+ if(sessionResult.data.session){
+  signInButton.disabled=true;signInButton.textContent="Loading family…";
+  try{await loadFamily(sessionResult.data.session.user);}catch(error){await client.auth.signOut();showError(error.message||"Could not load family data.");}
+ }
+})();
+</script>
+
+</body></html>
