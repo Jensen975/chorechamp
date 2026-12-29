@@ -99,4 +99,13 @@ $("triviaGame").onclick=()=>{const set=triviaSets[difficulty()],item=set[Math.fl
 const wordSets={easy:["planet","journey","library","picture","diamond"],medium:["astronomy","ecosystem","velocity","microscope","algorithm"],hard:["photosynthesis","consequence","hypothesis","architecture","conscientious"]};
 $("wordGame").onclick=()=>{const list=wordSets[difficulty()],word=list[Math.floor(Math.random()*list.length)];let scrambled=word;while(scrambled===word)scrambled=word.split("").sort(()=>Math.random()-.5).join("");const raw=prompt("Unscramble this word: "+scrambled);if(raw!==null)awardGame(raw.trim().toLowerCase()===word,"The word was "+word+".");};
 render();
-</script>https://axqqznppznbcwyjiiclo.supabase.co/rest/v1/</body></html>
+<script>
+const SUPABASE_URL = "https://axqqznppznbcwyjiiclo.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_publishable_H_9uimU2nkQ-2c444qo_BQ_fcJmBjSv";
+</script></script>https://axqqznppznbcwyjiiclo.supabase.co/rest/v1/<script>
+const supabase = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+</script></body></html>
