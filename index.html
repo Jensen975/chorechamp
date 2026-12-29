@@ -19,7 +19,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
 @media(min-width:580px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body><main class="app">
-<header><div class="brand"><span class="logo">★</span>Chore Champ</div><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="backupData" type="button">Back up data</button><button class="secondary" id="parentToggle">Parent mode</button></div></header>
+<header><div class="brand"><span class="logo">★</span>Chore Champ</div><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="backupData" type="button">Back up data</button><button class="secondary hidden" id="parentToggle">Parent mode</button><button class="secondary hidden" id="ccRefresh">Refresh</button><button class="secondary hidden" id="ccSignOut">Sign out</button></div></header>
 <section class="panel" style="margin-top:18px"><div class="head"><h2>Who's playing?</h2><button class="secondary" id="addChild">+ Add child</button></div><div id="addChildForm" class="hidden" style="margin:10px 0"><label for="childName" style="display:block;font-weight:700;margin-bottom:6px">Child's name</label><textarea id="childName" rows="1" autocomplete="off" autocapitalize="words" placeholder="Tap here and type the child\u2019s name" style="display:block;width:100%;min-height:52px;padding:13px;border:2px solid var(--green);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:none;pointer-events:auto;touch-action:manipulation;-webkit-user-select:text;user-select:text"></textarea><div style="display:flex;gap:8px;margin-top:9px"><button class="primary" id="saveChild" type="button">Save name</button><button class="secondary" id="cancelChild" type="button">Cancel</button></div></div><select id="childSelect" aria-label="Choose child" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit"></select><p class="hint">Each child has their own chores, pocket money, game points and daily chore allowance.</p></section>
 <h1>Little jobs.<br>Big champions.</h1><p class="sub">Choose a chore, do your best, and ask a parent to check it.</p>
 <div class="balance"><div><small>Approved pocket money</small><br><strong id="cash">$0.00</strong><br><small>Game points for treats: <b id="points">0</b></small></div><span style="font-size:2.5rem">🏆</span></div>
@@ -27,14 +27,14 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
 <section><div class="head"><h2>Parent approvals</h2><span class="tag" id="pendingCount">0 waiting</span></div><p class="hint">Only a parent in Parent mode can approve pocket money.</p><div class="list" id="approvalList"><p class="hint">Nothing waiting for approval.</p></div></section>
 <section><div class="head"><h2>Treat shop</h2></div><p class="hint">Earn points in games and spend them on treats. Pocket money stays separate.</p><div class="grid" id="shop"><button class="pick" data-cost="20" data-treat="Small Chocolate">🍫 <strong>Small Chocolate</strong><small>20 points</small></button><button class="pick" data-cost="30" data-treat="Bag of chips">🥔 <strong>Bag of chips</strong><small>30 points</small></button></div><p class="hint" id="message" aria-live="polite">Treat requests need parent approval too.</p><h3 style="margin:18px 0 8px">Treat history</h3><div class="list" id="treatHistory"><p class="hint">No treats chosen yet.</p></div></section>
 <section class="panel parent-only hidden" id="parentPanel"><h2>Parent controls</h2><p class="hint">Approve a chore only after checking it is finished.</p><button class="secondary" id="resetPocketMoney">Reset all children\u2019s pocket money to $0</button><p class="hint">This resets pocket money balances for every child. Game points and treat history will stay the same.</p><button class="secondary" id="exitParent">Exit parent mode</button></section>
-<footer>Chore Champ · Family chores, pocket money and fun.</footer></main>
+<p class="hint" id="ccTestNotice">Family connection test: chore choices, game points, treat requests and settings are temporarily read-only until secure cloud actions are verified. The original live app remains unchanged.</p><footer>Chore Champ · Family chores, pocket money and fun.</footer></main>
 <script>
 const $=id=>document.getElementById(id);
 $("backupData").onclick=()=>{
  try{
   appData.profiles[appData.activeId]=state;
   const snapshot=JSON.stringify(appData,null,2);
-  localStorage.setItem(KEY,JSON.stringify(appData));
+  /* Preserve legacy device data. */
   const blob=new Blob([snapshot],{type:"application/json"});
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
@@ -48,7 +48,8 @@ $("backupData").onclick=()=>{
  }catch(error){alert("The backup could not be created. Your ChoreChamp information has not been changed.");}
 };
 const defaults=[["Tidy your room","🛏️",3.33],["Feed the dogs","🐶",3.33],["Vacuum the lounge","🧹",3.33],["Take out the rubbish","🗑️",3.33],["Pack the dishwasher","🍽️",3.33],["Unpack the dishwasher","🍴",3.33]];
-const KEY="chorechamp-v2";
+const KEY="chorechamp-v2"; // legacy storage is read-only in family setup
+let ccCurrentMember=null,ccRefresh=null,submitChoreToFamily=()=>{},reviewFamilyChore=()=>{};
 const FIXED_WEEKDAY=[["Going to bed on time","🌙"],["Being ready to leave on time","🎒"]];
 const FIXED_WEEKEND=[["Going to bed on time","🌙"]];
 const basePrices=Object.fromEntries(defaults.map(x=>[x[0],3.33]));
@@ -61,10 +62,10 @@ try{
 }catch{appData={profiles:{"child-1":blankChild("Child 1")},activeId:"child-1",prices:{...basePrices}};}
 appData.profiles=appData.profiles||{"child-1":blankChild("Child 1")};
 appData.activeId=appData.activeId||Object.keys(appData.profiles)[0];
-appData.prices={...(appData.prices||{}),...basePrices};
+appData.prices={...basePrices,...(appData.prices||{})};
 state=appData.profiles[appData.activeId];
 Object.values(appData.profiles).forEach(p=>{p.treatRequests=p.treatRequests||[];p.treatHistory=p.treatHistory||[];p.dailyGamePoints=Number(p.dailyGamePoints)||0;p.dailyGameDate=p.dailyGameDate||"";});
-function save(){appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));render();}
+function save(){alert("This action is not connected to secure family storage yet. No changes have been saved.");if(ccRefresh)ccRefresh().catch(e=>alert(e.message));}
 function money(n){return "$"+Number(n).toFixed(2);}
 function localDateKey(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function isWeekend(){const day=new Date().getDay();return day===0||day===6;}
@@ -74,24 +75,23 @@ function todaysChores(){return state.chores.filter(c=>c.date===localDateKey());}
 function chosenChores(){return todaysChores().filter(c=>!c.fixed);}
 function weekStartKey(){const d=new Date();const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function selectedThisWeek(name){const start=weekStartKey();return state.chores.some(c=>!c.fixed&&c.name.toLowerCase()===name.toLowerCase()&&c.date>=start&&c.date<=localDateKey());}
-function ensureDailyFixedChores(){const today=localDateKey();for(const [name,emoji] of fixedChores()){if(!state.chores.some(c=>c.date===today&&c.name===name)){state.chores.push({name,emoji,amount:3.33,status:"todo",date:today,fixed:true});}}appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));}
-function resetDailyGamePoints(){const today=localDateKey();if(state.dailyGameDate!==today){state.dailyGameDate=today;state.dailyGamePoints=0;appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));}}
+function ensureDailyFixedChores(){const today=localDateKey();for(const [name,emoji] of fixedChores()){if(!state.chores.some(c=>c.date===today&&c.name===name)){state.chores.push({name,emoji,amount:3.33,status:"todo",date:today,fixed:true});}}appData.profiles[appData.activeId]=state;/* Preserve legacy device data. */}
+function resetDailyGamePoints(){const today=localDateKey();if(state.dailyGameDate!==today){state.dailyGameDate=today;state.dailyGamePoints=0;appData.profiles[appData.activeId]=state;/* Preserve legacy device data. */}}
 function render(){
- resetDailyGamePoints();
- ensureDailyFixedChores();
+ if(!ccCurrentMember)return; // never create or modify cloud chores during render
  const select=$("childSelect"),previous=appData.activeId;select.innerHTML="";
  Object.entries(appData.profiles).forEach(([id,profile])=>{const option=document.createElement("option");option.value=id;option.textContent=profile.name;select.append(option);});
  select.value=previous;
  $("cash").textContent=money(state.cash);$("points").textContent=state.points;const gameCounter=document.getElementById("gamePointsToday");if(gameCounter)gameCounter.textContent="Game points earned today: "+state.dailyGamePoints+" / 60";
  const limit=dailyLimit(),count=todaysChores().length,selected=chosenChores().length,choiceLimit=isWeekend()?2:1;$("dailyLimit").textContent=limit;$("dailyCount").textContent=count+" of "+limit+" chores today ("+selected+" of "+choiceLimit+" chosen).";
  $("pickGrid").innerHTML="";
- defaults.forEach(([name,emoji,amount])=>{const b=document.createElement("button");b.className="pick";b.innerHTML='<span class="emoji">'+emoji+'</span><strong></strong><small></small>';b.querySelector("strong").textContent=name;const usedThisWeek=name==="Tidy your room"&&selectedThisWeek(name);b.querySelector("small").textContent=usedThisWeek?"Available again next week":money(appData.prices[name]??3.33)+" pocket money";b.disabled=selected>=choiceLimit||usedThisWeek;b.style.opacity=b.disabled?".45":"1";b.onclick=()=>addChore(name,emoji,appData.prices[name]??3.33);$("pickGrid").append(b);});
+ defaults.forEach(([name,emoji,amount])=>{const b=document.createElement("button");b.className="pick";b.innerHTML='<span class="emoji">'+emoji+'</span><strong></strong><small></small>';b.querySelector("strong").textContent=name;const usedThisWeek=name==="Tidy your room"&&selectedThisWeek(name);b.querySelector("small").textContent=usedThisWeek?"Available again next week":money(appData.prices[name]??3.33)+" pocket money";b.disabled=true; /* Secure cloud chore-choice endpoint pending verification. */ b.style.opacity=b.disabled?".45":"1";b.onclick=()=>addChore(name,emoji,appData.prices[name]??3.33);$("pickGrid").append(b);});
  $("choreList").innerHTML="";
- state.chores.filter(c=>c.status!=="approved").forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.emoji+" "+c.name;small.textContent=c.status==="pending"?"Waiting for parent approval":money(c.amount)+" · Ready to do";info.append(strong,small);d.append(info);if(c.status==="todo"){const b=document.createElement("button");b.className="secondary";b.textContent="I did it!";b.onclick=()=>submitChoreToFamily(c);d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Awaiting check"}));$("choreList").append(d);});
+ state.chores.filter(c=>c.status!=="approved").forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.emoji+" "+c.name;small.textContent=c.status==="pending"?"Waiting for parent approval":money(c.amount)+" · Ready to do";info.append(strong,small);d.append(info);if(c.status==="todo"){const b=document.createElement("button");b.className="secondary";b.textContent="I did it!";b.disabled=ccCurrentMember?.role!=="child";b.onclick=()=>submitChoreToFamily(c);d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Awaiting check"}));$("choreList").append(d);});
  const pending=state.chores.filter(c=>c.status==="pending");const treatPending=state.treatRequests.filter(t=>t.status==="pending");$("pendingCount").textContent=(pending.length+treatPending.length)+" waiting";$("approvalList").innerHTML="";
- if(!pending.length&&!treatPending.length)$("approvalList").innerHTML='<p class="hint">Nothing waiting for approval for '+state.name+'.</p>';
+ if(!pending.length&&!treatPending.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="Nothing waiting for approval for "+state.name+"."; $("approvalList").append(empty);}
  pending.forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.name;small.textContent="Pocket money: "+money(c.amount);info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve";b.onclick=()=>reviewFamilyChore(c,"approved");d.append(b);const reject=document.createElement("button");reject.className="secondary";reject.textContent="Reject";reject.onclick=()=>reviewFamilyChore(c,"rejected");d.append(reject);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
- treatPending.forEach(t=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent="🎁 "+t.name;small.textContent=t.cost+" points · Treat request from "+state.name;info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve treat";b.onclick=()=>{if(state.points<t.cost){t.status="declined";$("message").textContent="Not enough points to approve this treat.";save();return;}state.points-=t.cost;t.status="approved";state.treatHistory.unshift({name:t.name,cost:t.cost,date:localDateKey()});$("message").textContent=state.name+" chose "+t.name+"!";save();};const no=document.createElement("button");no.className="secondary";no.textContent="Decline";no.onclick=()=>{t.status="declined";save();};const actions=document.createElement("div");actions.append(b,no);d.append(actions);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
+ treatPending.forEach(t=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent="🎁 "+t.name;small.textContent=t.cost+" points · Treat request from "+state.name;info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve treat";b.disabled=true;b.onclick=()=>{if(state.points<t.cost){t.status="declined";$("message").textContent="Not enough points to approve this treat.";save();return;}state.points-=t.cost;t.status="approved";state.treatHistory.unshift({name:t.name,cost:t.cost,date:localDateKey()});$("message").textContent=state.name+" chose "+t.name+"!";save();};const no=document.createElement("button");no.className="secondary";no.textContent="Decline";no.disabled=true;no.onclick=()=>{t.status="declined";save();};const actions=document.createElement("div");actions.append(b,no);d.append(actions);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
  $("treatHistory").innerHTML="";if(!state.treatHistory.length)$("treatHistory").innerHTML='<p class="hint">No treats chosen yet.</p>';state.treatHistory.forEach(t=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent="🎉 "+t.name;small.textContent=t.cost+" points · "+t.date;info.append(strong,small);d.append(info,Object.assign(document.createElement("span"),{className:"tag",textContent:"Approved"}));$("treatHistory").append(d);});
  document.querySelectorAll(".parent-only").forEach(el=>el.classList.toggle("hidden",!parentMode));$("parentToggle").textContent=parentMode?"Parent mode on":"Parent mode";
 }
@@ -103,9 +103,9 @@ $("cancelChild").onclick=()=>{$("addChildForm").classList.add("hidden");};
 $("childName").addEventListener("keydown",e=>{if(e.key==="Enter")$("saveChild").click();});
 $("customChore").onclick=()=>{const name=prompt("What chore would you like to add?");if(!name?.trim())return;const raw=prompt("Pocket money amount in dollars (for example 0.50):","0.50");if(raw===null)return;const amount=Number(raw);if(!Number.isFinite(amount)||amount<0||amount>100){alert("Enter an amount from $0.00 to $100.00.");return;}addChore(name.trim(),"⭐",Math.round(amount*100)/100);};
 $("cashSettings").onclick=()=>{for(const [name,,amount] of defaults){const raw=prompt("Set amount for "+name,Number(appData.prices[name]??amount).toFixed(2));if(raw===null)return;const n=Number(raw);if(!Number.isFinite(n)||n<0||n>100){alert("Enter an amount from $0.00 to $100.00.");return;}appData.prices[name]=Math.round(n*100)/100;}save();};
-$("parentToggle").onclick=()=>{if(parentMode){parentMode=false;render();return;}const pin=prompt("Enter parent PIN to open Parent mode:");if(pin==="2468"){parentMode=true;render();}else if(pin!==null)alert("That PIN was not correct.");};
-$("resetPocketMoney").onclick=()=>{if(!confirm("Reset ALL children's pocket money balances to $0.00? This cannot be undone."))return;Object.values(appData.profiles).forEach(profile=>{profile.cash=0;});appData.profiles[appData.activeId]=state;localStorage.setItem(KEY,JSON.stringify(appData));$("message").textContent="All children's pocket money balances have been reset to $0.00.";render();alert("All children's pocket money balances are now $0.00.");};
-$("exitParent").onclick=()=>{parentMode=false;render();};
+$("parentToggle").onclick=()=>{}; // authenticated role only
+$("resetPocketMoney").onclick=()=>{if(!confirm("Reset ALL children's pocket money balances to $0.00? This cannot be undone."))return;Object.values(appData.profiles).forEach(profile=>{profile.cash=0;});appData.profiles[appData.activeId]=state;/* Preserve legacy device data. */$("message").textContent="All children's pocket money balances have been reset to $0.00.";render();alert("All children's pocket money balances are now $0.00.");};
+$("exitParent").onclick=()=>{};
 $("shop").onclick=e=>{const b=e.target.closest("[data-cost]");if(!b)return;const cost=Number(b.dataset.cost);if(state.points<cost){$("message").textContent="You need "+(cost-state.points)+" more points.";return;}if(state.treatRequests.some(t=>t.status==="pending"&&t.name===b.dataset.treat)){$("message").textContent="You have already asked for this treat.";return;}state.treatRequests.push({name:b.dataset.treat,cost,status:"pending",date:localDateKey()});$("message").textContent=state.name+" requested "+b.dataset.treat+". A parent can approve it in Parent approvals.";save();};
 const games=document.createElement("section");games.innerHTML='<div class="head"><h2>Games for big kids</h2></div><p class="hint">Choose your difficulty, then pick a game. Each correct answer earns 5 treat points, up to 60 points per day for each child.</p><p class="hint" id="gamePointsToday" style="font-weight:700">Game points earned today: 0 / 60</p><label for="gameDifficulty" style="display:block;font-weight:700;margin:8px 0">Difficulty level</label><select id="gameDifficulty" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:12px"><option value="easy">Easy – warm up</option><option value="medium" selected>Medium – just right</option><option value="hard">Hard – brain workout</option></select><div class="grid"><button class="pick" id="mathGame">🧠 <strong>Maths challenge</strong><small>Algebra, percentages and problem solving</small></button><button class="pick" id="triviaGame">🌍 <strong>Trivia quiz</strong><small>Science, geography and general knowledge</small></button><button class="pick" id="wordGame">🔤 <strong>Word scramble</strong><small>Unscramble a tricky word</small></button></div></section>';$("shop").after(games);
 function difficulty(){return $("gameDifficulty").value;}
@@ -115,7 +115,7 @@ const triviaSets={easy:[["Which planet is known as the Red Planet?","mars"],["Wh
 $("triviaGame").onclick=()=>{const set=triviaSets[difficulty()],item=set[Math.floor(Math.random()*set.length)];const raw=prompt(item[0]);if(raw!==null)awardGame(raw.trim().toLowerCase()===item[1],"The answer was "+item[1]+".");};
 const wordSets={easy:["planet","journey","library","picture","diamond"],medium:["astronomy","ecosystem","velocity","microscope","algorithm"],hard:["photosynthesis","consequence","hypothesis","architecture","conscientious"]};
 $("wordGame").onclick=()=>{const list=wordSets[difficulty()],word=list[Math.floor(Math.random()*list.length)];let scrambled=word;while(scrambled===word)scrambled=word.split("").sort(()=>Math.random()-.5).join("");const raw=prompt("Unscramble this word: "+scrambled);if(raw!==null)awardGame(raw.trim().toLowerCase()===word,"The word was "+word+".");};
-render();
+// Wait for authenticated state before rendering.
 </script>
 <style>
 #ccLoginGate{position:fixed;inset:0;z-index:99999;background:#f5f7ef;display:grid;place-items:center;padding:20px}
@@ -148,9 +148,11 @@ render();
  const form=document.getElementById("ccLoginForm");
  const errorBox=document.getElementById("ccLoginError");
  const signInButton=document.getElementById("ccSignIn");
+ if(!window.supabase){errorBox.textContent="The sign-in service could not load. Check your connection and refresh.";signInButton.disabled=true;return;}
  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
  window.choreChampSupabase=client;
- let ccCurrentMember=null;
+
+ function validatedProfile(data){if(!data||typeof data.name!=="string"||!Array.isArray(data.chores)||!Number.isFinite(Number(data.cash))||!Number.isFinite(Number(data.points)))throw new Error("A saved profile needs checking before it can be loaded safely.");return {...data,cash:Number(data.cash),points:Number(data.points),treatRequests:Array.isArray(data.treatRequests)?data.treatRequests:[],treatHistory:Array.isArray(data.treatHistory)?data.treatHistory:[],dailyGamePoints:Number(data.dailyGamePoints)||0,dailyGameDate:data.dailyGameDate||""};}
  async function refreshParentFamilyData(){
   const [statesResult,submissionsResult]=await Promise.all([
    client.from("family_child_state").select("profile_id,data").eq("family_id",FAMILY_ID),
@@ -159,17 +161,19 @@ render();
   if(statesResult.error)throw statesResult.error;
   if(submissionsResult.error)throw submissionsResult.error;
   const refreshed={};
-  (statesResult.data||[]).forEach(row=>{refreshed["child-"+row.profile_id]=row.data;});
+  (statesResult.data||[]).forEach(row=>{refreshed["child-"+row.profile_id]=validatedProfile(row.data);});
+  if(!Object.keys(refreshed).length)throw new Error("No saved family profiles are available.");
   if(Object.keys(refreshed).length){
    appData.profiles=refreshed;
    if(!appData.profiles[appData.activeId])appData.activeId=Object.keys(refreshed)[0];
    state=appData.profiles[appData.activeId];
-   localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
+   /* Preserve legacy device data. */
   }
   ccSubmissionRows=submissionsResult.data||[];
   render();
  }
- async function submitChoreToFamily(chore){
+ submitChoreToFamily=async function(chore){
+  if(ccCurrentMember?.role!=="child")return;
   try{
    const result=await client.rpc("child_submit_chore",{
     p_family_id:FAMILY_ID,
@@ -178,21 +182,19 @@ render();
     p_chore_date:chore.date
    });
    if(result.error)throw result.error;
-   chore.status="pending";
-   appData.profiles[appData.activeId]=state;
-   localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
-   render();
+   await ccRefresh();
    alert("Your chore has been sent to your parent for approval!");
   }catch(error){alert(error.message||"The chore could not be submitted. Please try again.");}
  }
- async function reviewFamilyChore(chore,decision){
+ reviewFamilyChore=async function(chore,decision){
+  if(ccCurrentMember?.role!=="parent")return;
   const profileId=appData.activeId.replace(/^child-/,"");
   const row=ccSubmissionRows.find(item=>item.profile_id===profileId&&item.chore_name===chore.name&&item.chore_date===chore.date);
   if(!row){alert("The matching family submission could not be found. Please refresh the app.");return;}
   try{
    const result=await client.rpc("parent_review_chore",{p_submission_id:row.id,p_decision:decision});
    if(result.error)throw result.error;
-   await refreshParentFamilyData();
+   await ccRefresh();
    alert(decision==="approved"?"Chore approved and family balance updated.":"Chore rejected.");
   }catch(error){alert(error.message||"The parent action could not be completed.");}
  }
@@ -203,52 +205,30 @@ render();
   const member=memberResult.data;
   ccCurrentMember=member;
   if(!member) throw new Error("This account is not yet linked to Our Family. Please check with a parent.");
-  const childMembersResult=await client.from("family_members").select("profile_id").eq("family_id",FAMILY_ID).eq("role","child");
-  if(childMembersResult.error) throw childMembersResult.error;
   if(member.role==="parent"){
+   const childMembersResult=await client.from("family_members").select("profile_id").eq("family_id",FAMILY_ID).eq("role","child");
+   if(childMembersResult.error)throw childMembersResult.error;
    const stateResult=await client.from("family_child_state").select("profile_id,data").eq("family_id",FAMILY_ID);
-   if(stateResult.error) throw stateResult.error;
-   const serverRows=stateResult.data||[];
-   const serverById=new Map(serverRows.map(row=>[row.profile_id,row.data]));
-   const localProfiles=appData.profiles||{};
-   const rowsToCreate=[];
-   const merged={};
-   for(const child of childMembersResult.data||[]){
-    const profileId=child.profile_id;
-    if(!profileId) continue;
-    const existing=serverById.get(profileId);
-    const local=Object.values(localProfiles).find(p=>String(p.name).toLowerCase()===String(profileId).toLowerCase());
-    if(existing){merged["child-"+profileId]=existing;}
-    else if(local){rowsToCreate.push({family_id:FAMILY_ID,profile_id:profileId,data:local});merged["child-"+profileId]=local;}
-    else {const fresh={name:profileId,cash:0,points:0,chores:[],treatRequests:[],treatHistory:[],dailyGamePoints:0,dailyGameDate:""};rowsToCreate.push({family_id:FAMILY_ID,profile_id:profileId,data:fresh});merged["child-"+profileId]=fresh;}
-   }
-   if(rowsToCreate.length){
-    const writeResult=await client.from("family_child_state").upsert(rowsToCreate,{onConflict:"family_id,profile_id"});
-    if(writeResult.error) throw writeResult.error;
-   }
-   if(Object.keys(merged).length){
-    appData.profiles=merged;
-    appData.activeId=Object.keys(merged)[0];
-    appData.prices=appData.prices||{};
-    localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
-    state=appData.profiles[appData.activeId];
-    parentMode=true;
-    render();
-   }
-   document.getElementById("childSelect").disabled=false;
-   document.getElementById("addChild").classList.add("hidden");
-   document.getElementById("parentToggle").classList.add("hidden");
-   await refreshParentFamilyData();
+   if(stateResult.error)throw stateResult.error;
+   const rows=stateResult.data||[];
+   const expected=(childMembersResult.data||[]).map(row=>row.profile_id).filter(Boolean);
+   if(!expected.length||expected.some(id=>!rows.some(row=>row.profile_id===id)))throw new Error("Some children have not been safely imported yet. Your original backup has not been changed.");
+   parentMode=true;
+   ccRefresh=refreshParentFamilyData;
+   await ccRefresh();
+   $("childSelect").disabled=false;
+   $("addChild").classList.add("hidden");
   }else if(member.role==="child"){
    const profileId=member.profile_id;
    if(!profileId) throw new Error("This child account has no profile linked yet. Please ask a parent to check the family setup.");
    const childStateResult=await client.from("family_child_state").select("data").eq("family_id",FAMILY_ID).eq("profile_id",profileId).maybeSingle();
    if(childStateResult.error) throw childStateResult.error;
    if(!childStateResult.data) throw new Error("The parent has not uploaded this child's information yet. Please sign in as a parent first.");
-   appData.profiles={"child-"+profileId:childStateResult.data.data};
+   appData.profiles={["child-"+profileId]:validatedProfile(childStateResult.data.data)};
+   ccRefresh=async()=>{const result=await client.from("family_child_state").select("data").eq("family_id",FAMILY_ID).eq("profile_id",profileId).single();if(result.error)throw result.error;appData.profiles={["child-"+profileId]:validatedProfile(result.data.data)};appData.activeId="child-"+profileId;state=appData.profiles[appData.activeId];render();};
    appData.activeId="child-"+profileId;
    appData.prices=appData.prices||{};
-   localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
+   /* Preserve legacy device data. */
    state=appData.profiles[appData.activeId];
    parentMode=false;
    render();
@@ -259,6 +239,11 @@ render();
    document.getElementById("customChore").classList.add("hidden");
    document.querySelectorAll(".parent-only").forEach(el=>el.classList.add("hidden"));
   }else throw new Error("This account has an unrecognised family role.");
+  for(const id of ["customChore","cashSettings","resetPocketMoney","exitParent","addChild","mathGame","triviaGame","wordGame"])$(id).disabled=true;
+  $("shop").querySelectorAll("button").forEach(b=>b.disabled=true);
+  $("ccRefresh").classList.remove("hidden");$("ccSignOut").classList.remove("hidden");
+  $("ccRefresh").onclick=()=>ccRefresh().catch(e=>alert(e.message));
+  $("ccSignOut").onclick=async()=>{const {error}=await client.auth.signOut();if(error){alert(error.message);return;}location.reload();};
   gate.remove();
  }
  form.addEventListener("submit",async function(event){
@@ -268,7 +253,7 @@ render();
    if(result.error) throw result.error;
    await loadFamily(result.data.user);
   }catch(error){
-   showError(error.message||"Sign-in failed. Please check your details and try again.");
+   ccCurrentMember=null;parentMode=false;await client.auth.signOut();showError(error.message||"Sign-in failed. Please check your details and try again.");
   }
  });
  const sessionResult=await client.auth.getSession();
