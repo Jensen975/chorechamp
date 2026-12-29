@@ -19,7 +19,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
 @media(min-width:580px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body><main class="app">
-<header><div class="brand"><span class="logo">★</span>Chore Champ</div><button class="secondary" id="parentToggle">Parent mode</button></header>
+<header><div class="brand"><span class="logo">★</span>Chore Champ</div><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="backupData" type="button">Back up data</button><button class="secondary" id="parentToggle">Parent mode</button></div></header>
 <section class="panel" style="margin-top:18px"><div class="head"><h2>Who's playing?</h2><button class="secondary" id="addChild">+ Add child</button></div><div id="addChildForm" class="hidden" style="margin:10px 0"><label for="childName" style="display:block;font-weight:700;margin-bottom:6px">Child's name</label><textarea id="childName" rows="1" autocomplete="off" autocapitalize="words" placeholder="Tap here and type the child\u2019s name" style="display:block;width:100%;min-height:52px;padding:13px;border:2px solid var(--green);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:none;pointer-events:auto;touch-action:manipulation;-webkit-user-select:text;user-select:text"></textarea><div style="display:flex;gap:8px;margin-top:9px"><button class="primary" id="saveChild" type="button">Save name</button><button class="secondary" id="cancelChild" type="button">Cancel</button></div></div><select id="childSelect" aria-label="Choose child" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit"></select><p class="hint">Each child has their own chores, pocket money, game points and daily chore allowance.</p></section>
 <h1>Little jobs.<br>Big champions.</h1><p class="sub">Choose a chore, do your best, and ask a parent to check it.</p>
 <div class="balance"><div><small>Approved pocket money</small><br><strong id="cash">$0.00</strong><br><small>Game points for treats: <b id="points">0</b></small></div><span style="font-size:2.5rem">🏆</span></div>
@@ -30,6 +30,23 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
 <footer>Chore Champ · Family chores, pocket money and fun.</footer></main>
 <script>
 const $=id=>document.getElementById(id);
+$("backupData").onclick=()=>{
+ try{
+  appData.profiles[appData.activeId]=state;
+  const snapshot=JSON.stringify(appData,null,2);
+  localStorage.setItem(KEY,JSON.stringify(appData));
+  const blob=new Blob([snapshot],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="chorechamp-backup-"+localDateKey()+".json";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  alert("Your ChoreChamp backup has been created. Check your phone's Downloads folder.");
+ }catch(error){alert("The backup could not be created. Your ChoreChamp information has not been changed.");}
+};
 const defaults=[["Tidy your room","🛏️",3.33],["Feed the dogs","🐶",3.33],["Vacuum the lounge","🧹",3.33],["Take out the rubbish","🗑️",3.33],["Pack the dishwasher","🍽️",3.33],["Unpack the dishwasher","🍴",3.33]];
 const KEY="chorechamp-v2";
 const FIXED_WEEKDAY=[["Going to bed on time","🌙"],["Being ready to leave on time","🎒"]];
