@@ -52,7 +52,7 @@ const KEY="chorechamp-v2";
 const FIXED_WEEKDAY=[["Going to bed on time","🌙"],["Being ready to leave on time","🎒"]];
 const FIXED_WEEKEND=[["Going to bed on time","🌙"]];
 const basePrices=Object.fromEntries(defaults.map(x=>[x[0],3.33]));
-let appData={},state={},parentMode=false;
+let appData={},state={},parentMode=false;let ccSubmissionRows=[];
 function blankChild(name){return {name,cash:0,points:0,chores:[],treatRequests:[],treatHistory:[],dailyGamePoints:0,dailyGameDate:""};}
 try{
  const saved=JSON.parse(localStorage.getItem(KEY)||"null");
@@ -87,10 +87,10 @@ function render(){
  $("pickGrid").innerHTML="";
  defaults.forEach(([name,emoji,amount])=>{const b=document.createElement("button");b.className="pick";b.innerHTML='<span class="emoji">'+emoji+'</span><strong></strong><small></small>';b.querySelector("strong").textContent=name;const usedThisWeek=name==="Tidy your room"&&selectedThisWeek(name);b.querySelector("small").textContent=usedThisWeek?"Available again next week":money(appData.prices[name]??3.33)+" pocket money";b.disabled=selected>=choiceLimit||usedThisWeek;b.style.opacity=b.disabled?".45":"1";b.onclick=()=>addChore(name,emoji,appData.prices[name]??3.33);$("pickGrid").append(b);});
  $("choreList").innerHTML="";
- state.chores.filter(c=>c.status!=="approved").forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.emoji+" "+c.name;small.textContent=c.status==="pending"?"Waiting for parent approval":money(c.amount)+" · Ready to do";info.append(strong,small);d.append(info);if(c.status==="todo"){const b=document.createElement("button");b.className="secondary";b.textContent="I did it!";b.onclick=()=>{c.status="pending";save();};d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Awaiting check"}));$("choreList").append(d);});
+ state.chores.filter(c=>c.status!=="approved").forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.emoji+" "+c.name;small.textContent=c.status==="pending"?"Waiting for parent approval":money(c.amount)+" · Ready to do";info.append(strong,small);d.append(info);if(c.status==="todo"){const b=document.createElement("button");b.className="secondary";b.textContent="I did it!";b.onclick=()=>submitChoreToFamily(c);d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Awaiting check"}));$("choreList").append(d);});
  const pending=state.chores.filter(c=>c.status==="pending");const treatPending=state.treatRequests.filter(t=>t.status==="pending");$("pendingCount").textContent=(pending.length+treatPending.length)+" waiting";$("approvalList").innerHTML="";
  if(!pending.length&&!treatPending.length)$("approvalList").innerHTML='<p class="hint">Nothing waiting for approval for '+state.name+'.</p>';
- pending.forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.name;small.textContent="Pocket money: "+money(c.amount);info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve";b.onclick=()=>{c.status="approved";state.cash+=Number(c.amount);save();};d.append(b);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
+ pending.forEach(c=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=c.name;small.textContent="Pocket money: "+money(c.amount);info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve";b.onclick=()=>reviewFamilyChore(c,"approved");d.append(b);const reject=document.createElement("button");reject.className="secondary";reject.textContent="Reject";reject.onclick=()=>reviewFamilyChore(c,"rejected");d.append(reject);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
  treatPending.forEach(t=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent="🎁 "+t.name;small.textContent=t.cost+" points · Treat request from "+state.name;info.append(strong,small);d.append(info);if(parentMode){const b=document.createElement("button");b.className="primary";b.textContent="Approve treat";b.onclick=()=>{if(state.points<t.cost){t.status="declined";$("message").textContent="Not enough points to approve this treat.";save();return;}state.points-=t.cost;t.status="approved";state.treatHistory.unshift({name:t.name,cost:t.cost,date:localDateKey()});$("message").textContent=state.name+" chose "+t.name+"!";save();};const no=document.createElement("button");no.className="secondary";no.textContent="Decline";no.onclick=()=>{t.status="declined";save();};const actions=document.createElement("div");actions.append(b,no);d.append(actions);}else d.append(Object.assign(document.createElement("span"),{className:"tag",textContent:"Parent only"}));$("approvalList").append(d);});
  $("treatHistory").innerHTML="";if(!state.treatHistory.length)$("treatHistory").innerHTML='<p class="hint">No treats chosen yet.</p>';state.treatHistory.forEach(t=>{const d=document.createElement("div");d.className="pending";const info=document.createElement("div"),strong=document.createElement("strong"),small=document.createElement("small");strong.textContent="🎉 "+t.name;small.textContent=t.cost+" points · "+t.date;info.append(strong,small);d.append(info,Object.assign(document.createElement("span"),{className:"tag",textContent:"Approved"}));$("treatHistory").append(d);});
  document.querySelectorAll(".parent-only").forEach(el=>el.classList.toggle("hidden",!parentMode));$("parentToggle").textContent=parentMode?"Parent mode on":"Parent mode";
@@ -150,11 +150,58 @@ render();
  const signInButton=document.getElementById("ccSignIn");
  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
  window.choreChampSupabase=client;
+ let ccCurrentMember=null;
+ async function refreshParentFamilyData(){
+  const [statesResult,submissionsResult]=await Promise.all([
+   client.from("family_child_state").select("profile_id,data").eq("family_id",FAMILY_ID),
+   client.from("chore_submissions").select("id,profile_id,chore_name,chore_date,status").eq("family_id",FAMILY_ID).eq("status","pending")
+  ]);
+  if(statesResult.error)throw statesResult.error;
+  if(submissionsResult.error)throw submissionsResult.error;
+  const refreshed={};
+  (statesResult.data||[]).forEach(row=>{refreshed["child-"+row.profile_id]=row.data;});
+  if(Object.keys(refreshed).length){
+   appData.profiles=refreshed;
+   if(!appData.profiles[appData.activeId])appData.activeId=Object.keys(refreshed)[0];
+   state=appData.profiles[appData.activeId];
+   localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
+  }
+  ccSubmissionRows=submissionsResult.data||[];
+  render();
+ }
+ async function submitChoreToFamily(chore){
+  try{
+   const result=await client.rpc("child_submit_chore",{
+    p_family_id:FAMILY_ID,
+    p_profile_id:ccCurrentMember.profile_id,
+    p_chore_name:chore.name,
+    p_chore_date:chore.date
+   });
+   if(result.error)throw result.error;
+   chore.status="pending";
+   appData.profiles[appData.activeId]=state;
+   localStorage.setItem("chorechamp-v2",JSON.stringify(appData));
+   render();
+   alert("Your chore has been sent to your parent for approval!");
+  }catch(error){alert(error.message||"The chore could not be submitted. Please try again.");}
+ }
+ async function reviewFamilyChore(chore,decision){
+  const profileId=appData.activeId.replace(/^child-/,"");
+  const row=ccSubmissionRows.find(item=>item.profile_id===profileId&&item.chore_name===chore.name&&item.chore_date===chore.date);
+  if(!row){alert("The matching family submission could not be found. Please refresh the app.");return;}
+  try{
+   const result=await client.rpc("parent_review_chore",{p_submission_id:row.id,p_decision:decision});
+   if(result.error)throw result.error;
+   await refreshParentFamilyData();
+   alert(decision==="approved"?"Chore approved and family balance updated.":"Chore rejected.");
+  }catch(error){alert(error.message||"The parent action could not be completed.");}
+ }
  function showError(message){errorBox.textContent=message;signInButton.disabled=false;signInButton.textContent="Sign in";}
  async function loadFamily(user){
   const memberResult=await client.from("family_members").select("role,profile_id,user_id").eq("family_id",FAMILY_ID).eq("user_id",user.id).maybeSingle();
   if(memberResult.error) throw memberResult.error;
   const member=memberResult.data;
+  ccCurrentMember=member;
   if(!member) throw new Error("This account is not yet linked to Our Family. Please check with a parent.");
   const childMembersResult=await client.from("family_members").select("profile_id").eq("family_id",FAMILY_ID).eq("role","child");
   if(childMembersResult.error) throw childMembersResult.error;
@@ -191,6 +238,7 @@ render();
    document.getElementById("childSelect").disabled=false;
    document.getElementById("addChild").classList.add("hidden");
    document.getElementById("parentToggle").classList.add("hidden");
+   await refreshParentFamilyData();
   }else if(member.role==="child"){
    const profileId=member.profile_id;
    if(!profileId) throw new Error("This child account has no profile linked yet. Please ask a parent to check the family setup.");
