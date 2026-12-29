@@ -99,4 +99,4 @@ $("triviaGame").onclick=()=>{const set=triviaSets[difficulty()],item=set[Math.fl
 const wordSets={easy:["planet","journey","library","picture","diamond"],medium:["astronomy","ecosystem","velocity","microscope","algorithm"],hard:["photosynthesis","consequence","hypothesis","architecture","conscientious"]};
 $("wordGame").onclick=()=>{const list=wordSets[difficulty()],word=list[Math.floor(Math.random()*list.length)];let scrambled=word;while(scrambled===word)scrambled=word.split("").sort(()=>Math.random()-.5).join("");const raw=prompt("Unscramble this word: "+scrambled);if(raw!==null)awardGame(raw.trim().toLowerCase()===word,"The word was "+word+".");};
 render();
-</script></body></html>
+</script>https://axqqznppznbcwyjiiclo.supabase.co/rest/v1/</body></html>
